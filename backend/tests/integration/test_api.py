@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from starlette.websockets import WebSocketDisconnect
 
 from app.api.events import get_publisher
 from app.main import create_app
@@ -229,3 +230,30 @@ def test_relatorios_baixam(client, admin, fleet):
                 f"/api/v1/reports/telemetry.xlsx?trip_id={t['id']}"):
         r = client.get(url, headers=admin)
         assert r.status_code == 200 and r.content[:2] == b"PK", url
+
+
+# ---------------------------------------------------------------- WebSocket
+def test_websocket_autentica_pela_primeira_mensagem(client):
+    token = client.post("/api/v1/auth/login",
+                        json={"email": "admin@teste.local", "password": "senha-admin-123"}).json()["access_token"]
+    with client.websocket_connect("/api/v1/ws") as ws:
+        ws.send_json({"type": "auth", "token": token})
+        assert ws.receive_json()["type"] == "hello"
+
+
+@pytest.mark.parametrize("first", [{"type": "auth", "token": "invalido"}, {"type": "auth"}, {"type": "x"}, [], "x"])
+def test_websocket_recusa_sem_token_valido(client, first):
+    with client.websocket_connect("/api/v1/ws") as ws:
+        ws.send_json(first)
+        with pytest.raises(WebSocketDisconnect) as e:
+            ws.receive_json()
+    assert e.value.code == 4401
+
+
+def test_websocket_ignora_token_na_url(client):
+    token = client.post("/api/v1/auth/login",
+                        json={"email": "admin@teste.local", "password": "senha-admin-123"}).json()["access_token"]
+    with client.websocket_connect(f"/api/v1/ws?token={token}") as ws:
+        ws.send_json({"type": "x"})
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()

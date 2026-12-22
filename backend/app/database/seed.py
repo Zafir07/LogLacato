@@ -16,11 +16,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
-from app.core.security import hash_password
+from app.core.security import check_jwt_secret, hash_password, is_placeholder, verify_password
 from app.database.session import SessionLocal
 from app.models import Device, Driver, QualityParameter, Trip, User, Vehicle
 
 log = logging.getLogger("seed")
+
+# Senha de exemplo do .env.example, usada só para avisar quem nunca a trocou.
+EXAMPLE_ADMIN_PASSWORD = "troque-senha-do-admin"
 
 FONTE = "Relatório do grupo, Tabela 1 (ref. IN MAPA nº 76 e 77/2018) — conferir na norma"
 # Vigência desde a publicação das INs 76/77, para valer também para dados históricos.
@@ -47,8 +50,14 @@ def seed_admin(db: Session) -> None:
     if not s.admin_email or not s.admin_password:
         log.warning("ADMIN_EMAIL/ADMIN_PASSWORD não definidos: nenhum administrador criado")
         return
-    if db.scalar(select(User).where(User.email == s.admin_email.lower())):
+    existing = db.scalar(select(User).where(User.email == s.admin_email.lower()))
+    if existing:
+        if verify_password(EXAMPLE_ADMIN_PASSWORD, existing.password_hash):
+            log.warning("o administrador %s ainda usa a senha pública do .env.example: troque no painel",
+                        existing.email)
         return
+    if is_placeholder(s.admin_password):
+        raise SystemExit("ADMIN_PASSWORD ainda é o texto do .env.example; defina uma senha própria no .env")
     if len(s.admin_password) < 10:
         raise SystemExit("ADMIN_PASSWORD precisa ter pelo menos 10 caracteres")
     db.add(User(name=s.admin_name, email=s.admin_email.lower(),
@@ -113,6 +122,7 @@ def seed_demo(db: Session) -> None:
 
 def run() -> None:
     configure_logging(get_settings().log_level)
+    check_jwt_secret()
     with SessionLocal() as db, db.begin():
         seed_admin(db)
         seed_parameters(db)

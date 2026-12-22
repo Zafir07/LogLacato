@@ -34,7 +34,8 @@ static const BrokerMqtt BROKERS[] = {
 // ---------------------------------------------------------------- Wi-Fi da própria placa
 // Rede "LogLacto-esp32-001" que a placa cria para você ver as leituras sem rede nenhuma
 // (abra http://192.168.4.1 no celular). Mínimo 8 caracteres.
-#define AP_SENHA       "loglacto123"
+// Este exemplo é público no GitHub: use uma senha só sua.
+#define AP_SENHA       "troque-senha-do-wifi-da-placa"
 
 // ---------------------------------------------------------------- TLS (só para brokers com tls = true)
 // Certificado raiz ISRG Root X1 (Let's Encrypt). Serve para o HiveMQ Cloud e para

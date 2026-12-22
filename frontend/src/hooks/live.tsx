@@ -25,14 +25,16 @@ export function LiveProvider({ children, enabled }: { children: ReactNode; enabl
 
     const open = () => {
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      ws = new WebSocket(`${proto}://${location.host}/api/v1/ws?token=${encodeURIComponent(getToken() ?? "")}`);
-      ws.onopen = () => {
-        setConnected(true);
-        retry = 1000;
-      };
+      ws = new WebSocket(`${proto}://${location.host}/api/v1/ws`);
+      // O token vai na primeira mensagem, e não na URL, para não ficar gravado em logs.
+      ws.onopen = () => ws?.send(JSON.stringify({ type: "auth", token: getToken() ?? "" }));
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data) as LiveMessage;
+          if (msg.type === "hello") {
+            setConnected(true);
+            retry = 1000;
+          }
           listeners.current.forEach((fn) => fn(msg));
         } catch {
           /* mensagem malformada: ignora */

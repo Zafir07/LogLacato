@@ -17,6 +17,8 @@ from app.services.serializers import alert_out
 
 router = APIRouter(prefix="/api/v1", tags=["Monitoramento"])
 
+WS_AUTH_TIMEOUT_S = 10
+
 
 # ------------------------------------------------------------------ alertas
 @router.get("/alerts", response_model=Page[AlertOut], summary="Central de alertas")
@@ -161,15 +163,23 @@ def list_audit(page: int = 1, page_size: int = 50, db: Session = Depends(get_db)
 
 # ------------------------------------------------------------------ WebSocket
 @router.websocket("/ws")
-async def websocket(ws: WebSocket, token: str | None = None):
-    """Tempo real: leituras, estado dos dispositivos e eventos. Autentica pelo token na URL."""
+async def websocket(ws: WebSocket):
+    """Tempo real: leituras, estado dos dispositivos e eventos.
+
+    A primeira mensagem do painel deve ser {"type": "auth", "token": "..."}. O token não vai
+    na URL porque endereços ficam gravados nos logs do proxy e do servidor.
+    """
+    await ws.accept()
     try:
+        first = await asyncio.wait_for(ws.receive_json(), timeout=WS_AUTH_TIMEOUT_S)
+        token = first.get("token") if isinstance(first, dict) and first.get("type") == "auth" else None
         with SessionLocal() as db:
-            user_from_token(db, token)
-    except HTTPException:
+            user_from_token(db, token if isinstance(token, str) else None)
+    except WebSocketDisconnect:
+        return
+    except (HTTPException, TimeoutError, ValueError, KeyError):
         await ws.close(code=4401)
         return
-    await ws.accept()
     hub = ws.app.state.hub
     hub.clients.add(ws)
     try:

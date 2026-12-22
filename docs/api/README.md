@@ -36,4 +36,4 @@ Todas as rotas abaixo ficarão sob `/api/v1` e, exceto o login, exigirão token 
 | Alertas | `/alerts` (+ reconhecer, encerrar) | gestor |
 | Indicadores | `/analytics` (cards e séries do dashboard) | leitura |
 | Relatórios | `/reports` (PDF e Excel) | leitura |
-| Tempo real | `WS /ws` (leituras, estados e alertas) | leitura |
+| Tempo real | `WS /ws` (leituras, estados e alertas; a 1ª mensagem envia o token: `{"type":"auth","token":"..."}`) | leitura |
